@@ -40,11 +40,13 @@ class _ExpenseCardState extends State<ExpenseCard> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           boxShadow: _hover
-              ? [BoxShadow(
-                  blurRadius: 16,
-                  offset: const Offset(0, 8),
-                  color: Colors.black.withOpacity(0.08),
-                )]
+              ? [
+                  BoxShadow(
+                    blurRadius: 16,
+                    offset: const Offset(0, 8),
+                    color: Colors.black.withOpacity(0.08),
+                  )
+                ]
               : [],
         ),
         child: Card(
@@ -58,7 +60,8 @@ class _ExpenseCardState extends State<ExpenseCard> {
                 children: [
                   // Avatar Gradient
                   Container(
-                    width: 48, height: 48,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFF00E5FF), Color(0xFF7C4DFF)],
@@ -69,7 +72,9 @@ class _ExpenseCardState extends State<ExpenseCard> {
                     child: Text(
                       e.participants.length.toString(),
                       style: const TextStyle(
-                          fontWeight: FontWeight.w800, color: Colors.white),
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -79,9 +84,15 @@ class _ExpenseCardState extends State<ExpenseCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(e.title,
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                        Text(
+                          e.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         Text('คนจ่าย: ${e.payer} • หัวละ ${thb(e.splitPerHead)}'),
                       ],
@@ -161,13 +172,16 @@ class _SharePopup extends StatelessWidget {
         showDialog(
           context: context,
           builder: (_) => Dialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Text('แชร์สรุปรายการ',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
@@ -176,7 +190,10 @@ class _SharePopup extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     color: Theme.of(context).colorScheme.surfaceVariant,
                   ),
-                  child: Text(_shareText(expense), style: const TextStyle(fontSize: 14)),
+                  child: Text(
+                    _shareText(expense),
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(children: [
@@ -195,13 +212,26 @@ class _SharePopup extends StatelessWidget {
     );
   }
 
+  /// เวอร์ชันใหม่: ใช้ paidAmounts แทน paidPeople
   String _shareText(Expense e) {
-    final paid = e.paidPeople.join(', ');
-    final remainNames = e.participants.where((p) => !e.paidPeople.contains(p)).join(', ');
-    return 'รายการ: ${e.title}\nคนจ่าย: ${e.payer}\nยอดรวม: ${thb(e.amount)}'
-           '\nหัวละ: ${thb(e.splitPerHead)}'
-           '\nจ่ายแล้ว: ${paid.isEmpty ? "-" : paid}'
-           '\nคงค้าง: ${thb(e.remainingAmount)}'
-           '\nผู้ค้าง: ${remainNames.isEmpty ? "-" : remainNames}';
+    final perHead = e.splitPerHead;
+
+    // คนที่ "จ่ายครบ" คือ paidAmounts[name] >= perHead - tolerance
+    final paidNames = e.participants
+        .where((name) => (e.paidAmounts[name] ?? 0) >= perHead - 0.009)
+        .join(', ');
+
+    // ผู้ค้าง = คนที่ remainingOf(name) > 0
+    final remainNames = e.participants
+        .where((name) => e.remainingOf(name) > 0.009)
+        .join(', ');
+
+    return 'รายการ: ${e.title}'
+        '\nคนจ่าย: ${e.payer}'
+        '\nยอดรวม: ${thb(e.amount)}'
+        '\nหัวละ: ${thb(perHead)}'
+        '\nจ่ายครบ: ${paidNames.isEmpty ? "-" : paidNames}'
+        '\nคงค้างรวม: ${thb(e.remainingAmount)}'
+        '\nผู้ค้าง: ${remainNames.isEmpty ? "-" : remainNames}';
   }
 }

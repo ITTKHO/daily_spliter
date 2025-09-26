@@ -9,7 +9,7 @@ class ExpenseDB {
   static final ExpenseDB instance = ExpenseDB._();
 
   static const _dbName = 'daily_spliter.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2; // ⬅️ bump version
   static const _table = 'expenses';
 
   Database? _db;
@@ -30,10 +30,20 @@ class ExpenseDB {
             amount REAL NOT NULL,
             date TEXT NOT NULL,
             participants TEXT NOT NULL,
-            paid_people TEXT,
+            paid_amounts TEXT,     -- JSON (Map<String,double>)
             settled_at TEXT
           )
         ''');
+      },
+      onUpgrade: (db, oldV, newV) async {
+        if (oldV < 2) {
+          // เพิ่มคอลัมน์ใหม่ถ้ายังไม่มี
+          await db.execute(
+              'ALTER TABLE $_table ADD COLUMN paid_amounts TEXT');
+          // ถ้าตารางเก่าเคยมี paid_people ให้ migrate เป็น paid_amounts (หัวละเต็ม)
+          // *optional:* ข้ามได้หากไม่มีคอลัมน์เก่า
+          // (ไม่ใส่โค้ดอ่านคอลัมน์เก่าเพราะบางฐานอาจไม่มี)
+        }
       },
     );
     return _db!;

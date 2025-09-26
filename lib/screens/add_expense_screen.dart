@@ -30,13 +30,25 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _payer.text = e.payer;
       _amount.text = e.amount.toStringAsFixed(2);
       _participants.addAll(e.participants);
-      _paid.addAll(e.paidPeople);
+
+      // ✅ mark chip เป็น selected ถ้าคนนั้นเคยจ่ายครบ
+      final perHead = e.splitPerHead;
+      _paid
+        ..clear()
+        ..addAll(
+          e.participants.where(
+            (name) => (e.paidAmounts[name] ?? 0) >= perHead - 0.009,
+          ),
+        );
     }
   }
 
   @override
   void dispose() {
-    _title.dispose(); _payer.dispose(); _amount.dispose(); _participant.dispose();
+    _title.dispose();
+    _payer.dispose();
+    _amount.dispose();
+    _participant.dispose();
     super.dispose();
   }
 
@@ -53,26 +65,32 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             TextFormField(
               controller: _title,
               decoration: const InputDecoration(
-                labelText: 'ชื่อรายการ', prefixIcon: Icon(Icons.title)),
-              validator: (v) => (v==null||v.trim().isEmpty) ? 'กรอกชื่อรายการ' : null,
+                labelText: 'ชื่อรายการ',
+                prefixIcon: Icon(Icons.title),
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'กรอกชื่อรายการ' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _payer,
               decoration: const InputDecoration(
-                labelText: 'คนจ่าย', prefixIcon: Icon(Icons.person)),
-              validator: (v) => (v==null||v.trim().isEmpty) ? 'กรอกชื่อคนจ่าย' : null,
+                labelText: 'คนจ่าย',
+                prefixIcon: Icon(Icons.person),
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'กรอกชื่อคนจ่าย' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _amount,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                labelText: 'จำนวนเงินรวม (บาท)', prefixIcon: Icon(Icons.payments)),
+                labelText: 'จำนวนเงินรวม (บาท)',
+                prefixIcon: Icon(Icons.payments),
+              ),
               validator: (v) {
-                if (v==null||v.trim().isEmpty) return 'กรอกจำนวนเงิน';
+                if (v == null || v.trim().isEmpty) return 'กรอกจำนวนเงิน';
                 final x = double.tryParse(v);
-                if (x==null || x<=0) return 'จำนวนเงินไม่ถูกต้อง';
+                if (x == null || x <= 0) return 'จำนวนเงินไม่ถูกต้อง';
                 return null;
               },
             ),
@@ -81,8 +99,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             Row(
               children: [
                 const Expanded(
-                  child: Text('รายชื่อคนหาร',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'รายชื่อคนหาร',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'แก้ไขรายชื่อ (ปากกา)',
@@ -92,14 +112,19 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               ],
             ),
             Wrap(
-              spacing: 8, runSpacing: 8,
-              children: _participants.map((p) => FilterChip(
-                label: Text(p),
-                selected: _paid.contains(p),
-                onSelected: (_) => setState(() {
-                  _paid.contains(p) ? _paid.remove(p) : _paid.add(p);
-                }),
-              )).toList(),
+              spacing: 8,
+              runSpacing: 8,
+              children: _participants
+                  .map(
+                    (p) => FilterChip(
+                      label: Text(p),
+                      selected: _paid.contains(p),
+                      onSelected: (_) => setState(() {
+                        _paid.contains(p) ? _paid.remove(p) : _paid.add(p);
+                      }),
+                    ),
+                  )
+                  .toList(),
             ),
             const SizedBox(height: 12),
             Row(
@@ -144,27 +169,38 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   void _editParticipants() async {
     final listCtrl = TextEditingController(text: _participants.join(', '));
-    await showDialog(context: context, builder: (_) {
-      return AlertDialog(
-        title: const Text('แก้ไขรายชื่อ (คั่นด้วย , )'),
-        content: TextField(controller: listCtrl, maxLines: 3),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context),
-              child: const Text('ยกเลิก')),
-          FilledButton(onPressed: () {
-            final arr = listCtrl.text.split(',')
-              .map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-            setState(() {
-              _participants
-                ..clear()
-                ..addAll(arr);
-              _paid.removeWhere((p) => !_participants.contains(p));
-            });
-            Navigator.pop(context);
-          }, child: const Text('ตกลง')),
-        ],
-      );
-    });
+    await showDialog(
+      context: context,
+      builder: (_) {
+        return AlertDialog(
+          title: const Text('แก้ไขรายชื่อ (คั่นด้วย , )'),
+          content: TextField(controller: listCtrl, maxLines: 3),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('ยกเลิก'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final arr = listCtrl.text
+                    .split(',')
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .toList();
+                setState(() {
+                  _participants
+                    ..clear()
+                    ..addAll(arr);
+                  _paid.removeWhere((p) => !_participants.contains(p));
+                });
+                Navigator.pop(context);
+              },
+              child: const Text('ตกลง'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _save() async {
@@ -175,19 +211,32 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       );
       return;
     }
+
     final provider = context.read<ExpenseProvider>();
+    final amountVal = double.parse(_amount.text.trim());
+    final perHead = amountVal / _participants.length;
+
+    // ✅ ใช้ paidAmounts แทน paidPeople
+    final paidMap = {
+      for (final name in _participants)
+        name: _paid.contains(name) ? perHead : 0.0,
+    };
+
     final e = Expense(
       id: widget.editing?.id,
       title: _title.text.trim(),
       payer: _payer.text.trim(),
-      amount: double.parse(_amount.text.trim()),
+      amount: amountVal,
       date: widget.editing?.date ?? DateTime.now(),
       participants: List.from(_participants),
-      paidPeople: Set.from(_paid),
+      paidAmounts: paidMap,
       settledAt: widget.editing?.settledAt,
     );
-    widget.editing == null ? await provider.addExpense(e)
-                           : await provider.updateExpense(e);
+
+    widget.editing == null
+        ? await provider.addExpense(e)
+        : await provider.updateExpense(e);
+
     if (context.mounted) Navigator.pop(context);
   }
 }

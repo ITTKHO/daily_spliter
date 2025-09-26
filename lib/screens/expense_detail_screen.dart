@@ -65,22 +65,39 @@ class ExpenseDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+
           Card(
             child: Column(
               children: [
                 const ListTile(
                   title: Text('รายชื่อผู้มีส่วนร่วม', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('ติ๊กเพื่อทำเครื่องหมายว่า “จ่ายแล้ว”'),
+                  subtitle: Text('ปากกา = แก้ยอดที่จ่ายแล้ว • ติ๊ก = จ่ายครบ/ไม่ครบ'),
                 ),
                 const Divider(height: 1),
-                ...e.participants.map((pname) {
-                  final checked = e.paidPeople.contains(pname);
-                  return CheckboxListTile(
-                    value: checked,
-                    onChanged: (_) => context.read<ExpenseProvider>().togglePaid(e, pname),
-                    title: Text(pname),
-                    secondary: Icon(
-                      checked ? Icons.check_circle : Icons.radio_button_unchecked),
+
+                ...e.participants.map((name) {
+                  final paid = e.paidAmounts[name] ?? 0.0;
+                  final remainP = e.remainingOf(name);
+                  final settled = remainP <= 0.0;
+
+                  return ListTile(
+                    leading: Checkbox(
+                      value: settled,
+                      onChanged: (_) =>
+                          context.read<ExpenseProvider>().togglePersonSettled(e, name),
+                    ),
+                    title: Text(name),
+                    subtitle: Text(
+                      settled
+                        ? 'คงค้าง ฿0'
+                        : 'จ่ายแล้ว ${thb(paid)} | คงค้าง ${thb(remainP)}',
+                      style: TextStyle(color: settled ? Colors.green : Colors.red),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'แก้ไขจำนวนเงินที่จ่ายแล้ว',
+                      icon: const Icon(Icons.edit),
+                      onPressed: () => _editPaidDialog(context, e, name, paid),
+                    ),
                   );
                 }),
               ],
@@ -103,6 +120,39 @@ class ExpenseDetailScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _editPaidDialog(BuildContext context, Expense e, String person, double current) {
+    final ctrl = TextEditingController(text: current.toStringAsFixed(2));
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('แก้ไขจำนวนเงิน (${person})'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'จำนวนที่จ่ายแล้ว (บาท)',
+            prefixIcon: Icon(Icons.payments),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('ยกเลิก'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final parsed = double.tryParse(ctrl.text.replaceAll(',', '')) ?? 0.0;
+              await context.read<ExpenseProvider>().setPersonPaid(e, person, parsed);
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text('บันทึก'),
+          ),
+        ],
       ),
     );
   }
